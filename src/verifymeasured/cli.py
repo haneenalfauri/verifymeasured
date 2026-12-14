@@ -17,12 +17,13 @@ import numpy as np
 from . import __version__
 from .digits import find_digit_problems
 from .duplicates import find_duplicates
-from .findings import Finding, chance_text
+from .findings import Finding, chance_text, level_from_chance
 from .io import load_series
 from .matcher import StreamIndex, scan_series
 from .ranges import find_impossible, parse_rule
+from .report import write_html
 from .streams import BUILTIN, DEFAULT_SEEDS, builtin_streams, load_stream_dir
-from .summary import check_table, grim, grimmer, sd_similarity_p
+from .summary import check_table, grim, grimmer, sd_plot, sd_similarity_p
 
 ALL_CHECKS = ["rng", "duplicates", "digits", "ranges"]
 CHECK_NAMES = {
@@ -67,7 +68,7 @@ def _write_report(path: str, findings: list[Finding]) -> None:
             w.writerow([f.check, f.where, f.summary, " | ".join(f.details), f.strength, f.note])
 
 
-def _match_to_finding(m) -> Finding:
+def _match_to_finding(m, series=None, index=None) -> Finding:
     sign = "+" if m.scale >= 0 else "-"
     return Finding(
         check="random-stream",
@@ -78,7 +79,24 @@ def _match_to_finding(m) -> Finding:
                  f"{m.stream_start + 1} to {m.stream_start + m.length}",
                  f"largest misfit {m.max_residual:.2g} (rounding allows {m.tolerance:.2g})"],
         strength=chance_text(m.log10_chance),
-        note="may be a placeholder or an unlabelled simulation; ask how the values were made")
+        note="may be a placeholder or an unlabelled simulation; ask how the values were made",
+        plot=_stream_plot(m, series, index),
+        level=level_from_chance(m.log10_chance))
+
+
+def _stream_plot(m, series, index, cap: int = 300):
+    if series is None or index is None:
+        return None
+    stream = next((st for st in index.streams if st.label == m.stream), None)
+    if stream is None:
+        return None
+    n = min(m.length, cap)
+    x = series.values[m.data_start:m.data_start + n]
+    s = stream.values[m.stream_start:m.stream_start + n]
+    return {"type": "stream", "data": [float(v) for v in x],
+            "fit": [float(m.offset + m.scale * v) for v in s],
+            "locations": [str(v) for v in series.locations[m.data_start:m.data_start + n]],
+            "stream": m.stream, "first_stream_value": m.stream_start + 1}
 
 
 def _column_sd_groups(series) -> list[Finding]:
@@ -100,7 +118,9 @@ def _column_sd_groups(series) -> list[Finding]:
                 details=[", ".join(f"{c.name.split(' > ')[-1]} SD {sd:.4g} (n={n})"
                                    for c, sd, n in zip(cols, sds, ns))],
                 strength=f"p = {p:.2g} (chance real data would give SDs this alike)",
-                note="only meaningful if every column is a group measuring the same thing"))
+                note="only meaningful if every column is a group measuring the same thing",
+                level="moderate" if p < 0.001 else "weak",
+                plot=sd_plot([c.name.split(" > ")[-1] for c in cols], sds, ns)))
     return out
 
 
@@ -139,6 +159,7 @@ def scan_main(argv) -> int:
                    help="treat the columns of each sheet as groups and test whether their SDs "
                         "are too alike")
     p.add_argument("--report", help="write all findings to this CSV file")
+    p.add_argument("--html", help="write a report page with charts to this .html file")
     p.add_argument("--version", action="version", version=f"verifymeasured {__version__}")
     args = p.parse_args(argv)
 
@@ -173,7 +194,7 @@ def scan_main(argv) -> int:
         n_series += sum(1 for s in series if s.kind == "column")
         if index is not None:
             for s in series:
-                findings += [_match_to_finding(m) for m in scan_series(s, index, args.min_run)]
+                findings += [_match_to_finding(m, s, index) for m in scan_series(s, index, args.min_run)]
         if "duplicates" in checks:
             findings += find_duplicates(series, min_len=args.min_dup)
         if "digits" in checks:
@@ -192,6 +213,14 @@ def scan_main(argv) -> int:
               "checks found no problems.", file=sys.stderr)
     if args.report:
         _write_report(args.report, findings)
+    if args.html:
+        names = {"rng": "random-stream", "duplicates": "duplicate-run", "digits": "last-digit",
+                 "ranges": "impossible-value"}
+        run = [names[c] for c in ALL_CHECKS if c in checks] + (["similar-SDs"] if args.sd_groups else [])
+        extra = (f"; random streams from {len(seeds)} seeds, {args.length} values each"
+                 if "rng" in checks else "")
+        write_html(args.html, findings, args.files, run, extra)
+        print(f"Report written to {args.html}", file=sys.stderr)
     return 1 if findings else 0
 
 
@@ -209,6 +238,7 @@ def stats_main(argv) -> int:
                    help="treat every row as whole-number data (counts, Likert items), so GRIM and "
                         "GRIMMER run on all rows")
     p.add_argument("--report", help="write findings to this CSV file")
+    p.add_argument("--html", help="write a report page with charts to this .html file")
     args = p.parse_args(argv)
     findings = []
     for t in args.tables:
@@ -220,6 +250,10 @@ def stats_main(argv) -> int:
               "the raw data are whole numbers; use --whole-numbers if every row is.", file=sys.stderr)
     if args.report:
         _write_report(args.report, findings)
+    if args.html:
+        write_html(args.html, findings, args.tables, ["GRIM", "GRIMMER", "similar-SDs"],
+                   "" if args.whole_numbers else "; GRIM and GRIMMER on rows marked whole = yes")
+        print(f"Report written to {args.html}", file=sys.stderr)
     return 1 if findings else 0
 
 

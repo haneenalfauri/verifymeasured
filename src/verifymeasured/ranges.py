@@ -90,5 +90,9 @@ def find_impossible(series: list[Series], user_rules: list[Rule] | None = None,
                 summary=f"{len(bad)} value(s) outside {r.text()} for a {r.label}",
                 details=[shown + more],
                 note="" if r.label.startswith("your rule") else
-                "rule chosen from the column header; ignore if the header means something else"))
+                "rule chosen from the column header; ignore if the header means something else",
+                plot={"type": "range", "values": [float(v) for v in s.values[:2000]],
+                      "locations": [str(x) for x in s.locations[:2000]],
+                      "lo": None if r.lo == -math.inf else r.lo,
+                      "hi": None if r.hi == math.inf else r.hi}))
     return out

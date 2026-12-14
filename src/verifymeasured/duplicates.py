@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from .findings import Finding, chance_text
+from .findings import Finding, chance_text, level_from_chance
 from .matcher import Series, decimals_of
 
 
@@ -63,6 +63,13 @@ def _runs(starts: list[int], min_len: int):
             run_s = p
         prev = p
     yield run_s, prev + min_len
+
+
+def _window(s: Series, lo: int, hi: int, pad: int = 25) -> dict:
+    w0, w1 = max(0, lo - pad), min(len(s.values), hi + 1 + pad)
+    return {"name": s.name, "values": [float(v) for v in s.values[w0:w1]],
+            "locations": [str(x) for x in s.locations[w0:w1]],
+            "run": [lo - w0, hi - w0]}
 
 
 def find_duplicates(series: list[Series], min_len: int = 6,
@@ -119,5 +126,8 @@ def find_duplicates(series: list[Series], min_len: int = 6,
                     strength=chance_text(log10_p),
                     note=("the whole column is repeated; source data often shows the same "
                           "data in two panels, which is fine if the figures say so")
-                    if whole else ""))
+                    if whole else "",
+                    level="weak" if whole else level_from_chance(log10_p),
+                    plot={"type": "duplicate",
+                          "panels": [_window(A, a_lo, a_hi), _window(B, b_lo, b_hi)]}))
     return findings

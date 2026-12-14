@@ -86,7 +86,8 @@ def find_digit_problems(series: list[Series], alpha: float = 0.001) -> list[Find
                 details=[f"counts by last digit  {table}"],
                 strength=f"p = {p_uneven:.2g} (chance of digits this uneven in real "
                          "measurements; corrected for the number of columns tested)",
-                note="values may have been rounded or typed by hand; check how they were recorded"))
+                note="values may have been rounded or typed by hand; check how they were recorded",
+                plot={"type": "digits", "counts": [int(c) for c in counts]}))
         elif p_even < cut:
             out.append(Finding(
                 check="last-digit",
@@ -94,5 +95,7 @@ def find_digit_problems(series: list[Series], alpha: float = 0.001) -> list[Find
                 summary=f"last digits are more even than real data usually are ({n} values)",
                 details=[f"counts by last digit  {table}"],
                 strength=f"p = {p_even:.2g} (chance of digits this even in real measurements)",
-                note="weaker evidence than uneven digits; look at this column together with other checks"))
+                note="weaker evidence than uneven digits; look at this column together with other checks",
+                level="weak",
+                plot={"type": "digits", "counts": [int(c) for c in counts]}))
     return out

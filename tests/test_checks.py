@@ -173,3 +173,39 @@ def test_sd_groups_option(tmp_path):
     pd.DataFrame(data).to_csv(f, index=False)
     assert main([str(f), "--checks", "ranges"]) == 0
     assert main([str(f), "--checks", "ranges", "--sd-groups"]) == 1
+
+
+# ------------------------------------------------------------ HTML report
+
+def test_html_report(tmp_path):
+    np.random.seed(42)
+    a, b = real(60, 31), real(60, 32)
+    b[30:40] = a[0:10]
+    evil = '<script>alert("x")</script> %'
+    df = pd.DataFrame({"A": a, "B": b, evil: real(59, 33, 80, 8) + [140.0],
+                       "fake": list(np.round(10 + 2 * np.random.randn(60), 3))})
+    f = tmp_path / "source.xlsx"
+    df.to_excel(f, index=False)
+    out = tmp_path / "report.html"
+    assert main([str(f), "--seeds", "42", "--html", str(out)]) == 1
+    html = out.read_text(encoding="utf-8")
+    assert html.startswith("<!DOCTYPE html>")
+    assert html.count('role="img"') == 4  # charts: stream, two duplicate panels, range
+    assert "Conclusion" in html and "What this means:" in html
+    assert "<script" not in html              # header text is escaped, page has no scripts
+    assert "&lt;script&gt;" in html
+    assert "Show values" in html and "Check first:" in html
+
+
+def test_html_report_for_stats_and_clean_data(tmp_path):
+    t = tmp_path / "t.csv"
+    t.write_text("label,mean,sd,n,group\n"
+                 "g1,4.50,2.01,30,C\ng2,3.90,2.02,30,C\ng3,4.20,2.00,30,C\ng4,4.70,2.01,30,C\n")
+    out = tmp_path / "s.html"
+    assert main(["stats", str(t), "--html", str(out)]) == 1
+    assert "Reported SD" in out.read_text(encoding="utf-8")
+    clean = tmp_path / "clean.csv"
+    pd.DataFrame({"x": real(300, 34)}).to_csv(clean, index=False)
+    out2 = tmp_path / "c.html"
+    assert main([str(clean), "--seeds", "42", "--html", str(out2)]) == 0
+    assert "No problems were found by these checks." in out2.read_text(encoding="utf-8")

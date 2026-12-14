@@ -107,6 +107,16 @@ def sd_similarity_p(sds, ns, decimals: int | None = None, sims: int = 100_000,
     return float((np.sum(spread <= observed + 1e-12) + 1) / (sims + 1))
 
 
+def sd_plot(labels, sds, ns) -> dict:
+    """Each SD with the range 95% of real samples of that size would fall in."""
+    from scipy.stats import chi2
+    sds, ns = np.asarray(sds, float), np.asarray(ns, float)
+    pooled = math.sqrt(float(np.sum((ns - 1) * sds ** 2) / np.sum(ns - 1)))
+    bands = [[pooled * math.sqrt(chi2.ppf(q, n - 1) / (n - 1)) for q in (0.025, 0.975)] for n in ns]
+    return {"type": "sds", "labels": [str(x) for x in labels], "sds": sds.tolist(),
+            "ns": [int(n) for n in ns], "pooled": pooled, "bands": bands}
+
+
 # ---------------------------------------------------------------- table input
 
 def _find_col(df: pd.DataFrame, *names):
@@ -197,7 +207,9 @@ def check_table(path: str | Path, sd_alpha: float = 0.01,
                 details=["SDs: " + ", ".join(f"{m[0]} {m[3]} (n={m[2]})" for m in members)],
                 strength=f"p = {p:.2g} (chance real data would give SDs this alike)",
                 note="assumes the groups measure the same thing on the same scale and "
-                     "are roughly normal; one table of similar SDs is not proof on its own"))
+                     "are roughly normal; one table of similar SDs is not proof on its own",
+                plot=sd_plot([m[0] for m in members], sds, ns),
+                level="moderate" if p < 0.001 else "weak"))
     return out
 
 

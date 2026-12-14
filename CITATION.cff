@@ -7,7 +7,7 @@ authors:
     given-names: "Haneen"
     affiliation: "Washington University in St. Louis"
     orcid: "https://orcid.org/0000-0002-7451-8633"
-version: 0.2.0
+version: 0.3.0
 date-released: 2026-12-14
 license: MIT
 repository-code: "https://github.com/haneenalfauri/verifymeasured"

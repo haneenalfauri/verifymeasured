@@ -37,9 +37,12 @@ verifymeasured figures/*.csv --report findings.csv
 verifymeasured mydata.xlsx --checks rng,duplicates   # run only some checks
 ```
 
-Every numeric column of every sheet is checked. Findings are grouped by check, each
-with where it is, how strong the evidence is, and innocent explanations worth ruling
-out first. The exit code is 1 if anything was found and 0 otherwise, so it can run as a
+Add `--html report.html` to any command to get a report page with charts (see
+[HTML report](#html-report) below).
+
+Every numeric column of every sheet is checked. Findings are grouped by check and
+labelled STRONG EVIDENCE, WORTH CHECKING or WEAK SIGNAL, each with where it is, how
+strong the evidence is, and innocent explanations worth ruling out first. The exit code is 1 if anything was found and 0 otherwise, so it can run as a
 pre-submission check or in CI.
 
 Example (the PLOS One case from the report, in `examples/`):
@@ -142,6 +145,37 @@ verifymeasured grim --mean 3.48 --n 25 --sd 1.23     # one quick check
 GRIM and GRIMMER are only valid when the raw data are whole numbers (counts, Likert
 answers), so they run only on rows with `whole` = yes, or on every row with
 `--whole-numbers`.
+
+## HTML report
+
+```bash
+verifymeasured mydata.xlsx --html report.html
+verifymeasured stats table.csv --html table_report.html
+```
+
+One self-contained page you can open in any browser, attach to an email or print. It
+needs no internet and loads no scripts, so your data never leaves your computer. It has:
+
+- a **conclusion** at the top: a plain-language verdict, every finding ranked from
+  strongest to weakest, and what to do next
+- a strength label on every finding: **Strong evidence** (a pattern real measurements
+  practically never produce), **Worth checking** (an error or unlikely pattern that also
+  has innocent explanations) or **Weak signal** (a pattern real data sometimes shows too)
+- a count of findings for each check
+- one card per finding: where it is, what it means in plain words, how strong the
+  evidence is, and what to check first
+- a chart for each finding: your values over the matching generator output, both copies
+  of a repeated run, the count of each last digit against an even split, values against
+  their allowed range, and reported SDs against the range real samples would fall in
+- a "Show values" table under every chart, and hover labels on each point
+- light and dark versions that follow your system setting
+
+**[See an example report](https://haneenalfauri.github.io/verifymeasured/)**, made from the
+demo file, which has one planted problem for four of the checks. To make it yourself:
+
+```bash
+verifymeasured examples/demo_source_data.xlsx --html demo_report.html
+```
 
 ## Limits
 
