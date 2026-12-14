@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "verifymeasured"
+abstract: "Checks research data for values that came from a seeded random number generator instead of real measurements."
+authors:
+  - family-names: "Alfauri"
+    given-names: "Haneen"
+    affiliation: "Washington University in St. Louis"
+version: 0.1.0
+date-released: 2026-12-14
+license: MIT
+repository-code: "https://github.com/haneenalfauri/verifymeasured"
