@@ -30,6 +30,9 @@ class Series:
     name: str            # e.g. "source.xlsx > Fig2 > column F (direction angles)"
     values: np.ndarray   # finite values only, in order
     locations: list      # where each value came from (row numbers, cells, indices)
+    title: str = ""      # header text above the numbers, if any
+    source: str = ""     # file (and sheet / variable) the series belongs to
+    kind: str = "column" # "column", "row" or "flat"; rows and flat views repeat column values
 
 
 @dataclass

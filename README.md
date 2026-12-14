@@ -1,69 +1,70 @@
 # verifymeasured
 
-Check your data files for numbers that were actually produced by a random number
-generator with a common seed, for example `np.random.seed(42); np.random.randn(...)`,
-before they end up in a figure, a paper or a data deposit.
+[![PyPI](https://img.shields.io/pypi/v/verifymeasured)](https://pypi.org/project/verifymeasured/)
 
-Inspired by Blacklight's December 2026 report *"Hundreds of papers report randomly
-generated numbers as data"*, which found published "measured" data that matched
-RNG streams exactly. This is an independent implementation of the general idea.
+Check research data for signs that values were not really measured, before they end
+up in a figure, a paper or a data deposit. Use it on your own data before you submit,
+or on public source data when you review a paper.
 
-## Why this works
+| Check | What it finds |
+|---|---|
+| Random streams | values that equal the output of a random number generator with a common seed, e.g. `np.random.seed(42); np.random.randn(...)` |
+| Duplicated runs | a run of values that appears twice, copied exactly or copied and shifted by a constant |
+| Last digits | final digits that are far too uneven (typed or invented numbers) or suspiciously even |
+| Impossible values | percentages above 100, negative ages or concentrations, p-values above 1, and your own limits |
+| GRIM / GRIMMER | reported means and SDs that no whole-number data set of that size could produce |
+| Similar SDs | groups whose SDs are much more alike than real samples would be |
 
-A seeded generator always produces the same list of numbers. Placeholder or fake
-data is usually `mean + scale * stream`, maybe rounded. verifymeasured regenerates the
-streams for common generators and seeds and looks for any run of your values that
-fits `a + b * stream` to within rounding. Any offset `a` and scale `b` (including
-negative) are allowed, so `np.random.normal(3.58, 0.25, 15)` is caught as well as
-`3.58 + 0.25 * np.random.randn(15)`.
+The random-stream check was inspired by Blacklight's December 2026 report *"Hundreds of
+papers report randomly generated numbers as data"*. This is an independent
+implementation of that idea, together with standard checks used by research-integrity
+investigators.
 
-A single matching number means nothing. A run of 10 or more in the same order is
-another matter: each extra value that matches to rounding precision multiplies the
-odds of a coincidence down, and verifymeasured reports a rough, conservative estimate
-that already accounts for how many places it searched.
-
-## Install and run
+## Install
 
 ```bash
-pip install verifymeasured           # from this folder
-verifymeasured mydata.xlsx       # .xlsx .xls .csv .tsv .txt .npy .npz .mat (v7)
-verifymeasured figures/*.csv --rows --report matches.csv
+pip install verifymeasured
 ```
 
-Exit code is 1 if anything matched and 0 otherwise, so it can run as a pre-submission
-check or in CI. Every numeric column is scanned (and every row with `--rows`); for
-`.mat` and `.npy` arrays the column-major flattened array is scanned too.
+To install the latest version from GitHub instead:
+`pip install git+https://github.com/haneenalfauri/verifymeasured`
 
-Example output for the PLOS One case from the report (`examples/`):
+## Check raw data files
+
+```bash
+verifymeasured mydata.xlsx                      # .xlsx .xls .csv .tsv .txt .npy .npz .mat (v7)
+verifymeasured figures/*.csv --report findings.csv
+verifymeasured mydata.xlsx --checks rng,duplicates   # run only some checks
+```
+
+Every numeric column of every sheet is checked. Findings are grouped by check, each
+with where it is, how strong the evidence is, and innocent explanations worth ruling
+out first. The exit code is 1 if anything was found and 0 otherwise, so it can run as a
+pre-submission check or in CI.
+
+Example (the PLOS One case from the report, in `examples/`):
 
 ```
-MATCH  vo2_plos_one_example.csv > column 2 (VO2_L_per_min)
-       row 2 to row 16 (15 values in a row)
-       = 3.58 + 0.25 x numpy-legacy randn (seed 42), stream values 1 to 15
+=== Values that match a random number generator (1) ===
+
+[random-stream]  vo2_plos_one_example.csv > column 2 (VO2_L_per_min)
+    15 values in a row equal 3.58 + 0.25 x numpy-legacy randn (seed 42)
+    row 2 to row 16; stream values 1 to 15
 ```
 
-## What is checked
+### Random streams
 
-Built in (pure Python, reproduced exactly), each for 38 common seeds
-(0-13, 21, 42, 69, 100, 123, 1234, 1337, 2020-2026, 12345 and others) and the first
-20,000 values:
+Regenerates what common generators produce from common seeds and looks for runs of 10
+or more of your values that fit `a + b * stream` to within rounding, for any offset `a`
+and scale `b`. Built in: NumPy (`np.random.seed` and `default_rng`, normal and uniform),
+Python's `random`, MATLAB's `rand`, and PyTorch if installed, each for 38 common seeds
+and the first 20,000 values.
 
-| Generator | Covers |
-|---|---|
-| numpy-legacy randn | `np.random.seed(s)` then `randn`, `normal`, `standard_normal` |
-| numpy-legacy rand | `np.random.seed(s)` then `rand`, `random`, `uniform` |
-| numpy-Generator normal / random | `np.random.default_rng(s).normal / .random / .uniform` |
-| python random.gauss / normalvariate / random | `random.seed(s)` |
-| matlab rand (twister) | `rng(s); rand` (same Mersenne Twister as NumPy; `rng(0)` = seed 5489) |
-| torch randn / rand | `torch.manual_seed(s)`, only if PyTorch is installed |
+Options: `--seeds 0-1000`, `--add-seeds 7777`, `--length 100000`, `--generators ...`
+(`--list-generators`), `--rows`.
 
-Change the search with `--seeds 0-1000`, `--add-seeds 7777`, `--length 100000`,
-`--generators "numpy-legacy randn,matlab rand (twister)"` (`--list-generators`).
-
-### MATLAB `randn` and R
-
-MATLAB's `randn` and R's `rnorm`/`runif` can't be recreated outside those programs.
-Export their streams once and pass the folder:
+MATLAB's `randn` and R can't be recreated outside those programs. Export their streams
+once and pass the folder:
 
 ```matlab
 export_matlab_streams('matlab_streams')    % helpers/export_matlab_streams.m
@@ -73,20 +74,85 @@ Rscript helpers/export_r_streams.R r_streams
 verifymeasured data.xlsx --streams-dir matlab_streams --streams-dir r_streams
 ```
 
-`examples/hoijman_nature_2021_fig2h_angles.csv` holds the 78 angles from the report's
-MATLAB example (`round(30 * z(1159:1236), 4)` after `z = randn(1236, 1)`). It only
-matches once MATLAB streams are supplied.
+### Duplicated runs
+
+Looks for 6 or more values in a row (`--min-dup`) that appear twice in the same file,
+within a column or across columns and sheets, either exactly or with every value shifted
+by the same amount. Each run gets a rough chance of a coincidence based on how common
+its values are in that column, so repeats of common values (scores on a 1-7 scale, small
+counts) are not reported, and neither are evenly spaced runs such as time points. A whole
+column repeated in two sheets is reported with a note, because source data often shows
+the same data in two panels.
+
+### Last digits
+
+When measurements are recorded more precisely than their natural spread, the last digit
+is essentially random, so 0-9 each turn up about 10% of the time. Hand-typed or invented
+numbers usually favour some digits (often 0 and 5). The test needs at least 50 values and
+a spread of at least 20 steps of the last digit; it skips columns that go up in equal
+steps (time axes, IDs), works in units of the recording step when every value is a
+multiple of it, and corrects for the number of columns tested (`--digit-alpha`, default
+0.001).
+
+### Impossible values
+
+Rules are chosen from column headers: `%`/percent 0-100, age 0-120, probability or
+p-value 0-1, proportion 0-1, correlation -1 to 1, and non-negative quantities
+(concentration, count, mass, weight, volume, duration, length, area, SD, ...). Headers
+that describe a change or difference ("% change", "weight difference", "log ...") are
+left alone. Add your own rules, matched against the header or the column name:
+
+```bash
+verifymeasured data.xlsx --range "IOP=5:60" --range "column F=0:360" --range "RT (ms)=100:"
+```
+
+Use `--no-default-ranges` to apply only your own rules.
+
+### Similar SDs in raw data
+
+`--sd-groups` treats the columns of each sheet as groups of the same measurement and
+tests whether their SDs are too alike (see below). It is off by default because it only
+makes sense when every column measures the same thing.
+
+## Check reported statistics (tables in a paper)
+
+Put the reported numbers in a CSV, typed exactly as printed (`3.50`, not `3.5`):
+
+```
+label,mean,sd,n,items,group,whole
+Control anxiety,3.48,1.23,25,1,Table 2,yes
+Drug anxiety,3.47,1.10,25,1,Table 2,yes
+Baseline IOP,16.2,3.10,40,,Table 1,
+```
+
+```bash
+verifymeasured stats table.csv
+verifymeasured grim --mean 3.48 --n 25 --sd 1.23     # one quick check
+```
+
+- **GRIM** (Brown & Heathers, 2016): for whole-number data, a mean of n values must be a
+  whole-number total divided by n (times the number of items for scale scores). With
+  n = 25, 3.48 is possible (87/25) but 3.47 is not.
+- **GRIMMER** (Anaya, 2016): the same idea for the SD, using the fact that the sum of
+  squares is a whole number with the same parity as the total. Single items only.
+- **Similar SDs** (Simonsohn, 2013): compares the spread of the reported SDs in each
+  `group` with simulated spreads for real samples of the same sizes. Needs at least 3
+  rows per group.
+
+GRIM and GRIMMER are only valid when the raw data are whole numbers (counts, Likert
+answers), so they run only on rows with `whole` = yes, or on every row with
+`--whole-numbers`.
 
 ## Limits
 
-- **No match does not prove data are real.** It only rules out the generators, seeds
-  and stream lengths checked. Unusual seeds, other software, sorted or shuffled
-  values, integer draws (`randint`) and non-linear transforms are not detected.
-- Values that were heavily rounded (one or two significant digits) give weak evidence
-  and may be missed.
-- A match does not say anything about intent: it may be a placeholder that was never
-  replaced, or a simulation that was not labelled as one. Label simulated data, and
-  check matches by hand before drawing conclusions about anyone else's work.
+- **Nothing flagged does not prove data are real.** Each check only rules out the kind of
+  problem it looks for.
+- **A finding is not proof of misconduct.** Placeholders, unlabelled simulations, data
+  shown twice on purpose, rounding conventions and typos all trigger checks. Read the
+  notes, and ask the authors before drawing conclusions about anyone else's work.
+- The random-stream check misses unusual seeds or software, sorted or shuffled values,
+  integer draws (`randint`) and non-linear transforms.
+- The coincidence chances and p-values are rough guides, not exact probabilities.
 
 ## Tests
 

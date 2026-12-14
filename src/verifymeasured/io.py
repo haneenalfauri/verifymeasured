@@ -32,12 +32,14 @@ def _table_series(df: pd.DataFrame, prefix: str, rows: bool, excel: bool) -> lis
         for r in range(first - 1, -1, -1):  # nearest text cell above the numbers
             cell = df.iat[r, j]
             if isinstance(cell, str) and cell.strip():
-                title = f" ({cell.strip()[:40]})"
+                title = cell.strip()[:60]
                 break
         idx = np.nonzero(ok)[0]
         name_col = _col_letter(j) if excel else str(j + 1)
         locs = [f"{_col_letter(j)}{r + 1}" if excel else f"row {r + 1}" for r in idx]
-        out.append(Series(f"{prefix} > column {name_col}{title}", col[ok], locs))
+        label = f" ({title[:40]})" if title else ""
+        out.append(Series(f"{prefix} > column {name_col}{label}", col[ok], locs,
+                          title=title, source=prefix, kind="column"))
     if rows:
         for r in range(num.shape[0]):
             row = num.iloc[r, :].to_numpy(dtype=float)
@@ -46,7 +48,8 @@ def _table_series(df: pd.DataFrame, prefix: str, rows: bool, excel: bool) -> lis
                 continue
             idx = np.nonzero(ok)[0]
             locs = [f"{_col_letter(c)}{r + 1}" if excel else f"row {r + 1} col {c + 1}" for c in idx]
-            out.append(Series(f"{prefix} > row {r + 1}", row[ok], locs))
+            out.append(Series(f"{prefix} > row {r + 1}", row[ok], locs,
+                              source=prefix, kind="row"))
     return out
 
 
@@ -60,29 +63,47 @@ def _array_series(arr: np.ndarray, prefix: str, rows: bool) -> list[Series]:
     if arr.ndim == 1 or 1 in arr.shape:
         flat = arr.ravel(order="F")
         ok = np.isfinite(flat)
-        return [Series(prefix, flat[ok], [f"element {i + 1}" for i in np.nonzero(ok)[0]])]
+        return [Series(prefix, flat[ok], [f"element {i + 1}" for i in np.nonzero(ok)[0]],
+                       title=prefix.split(" > ")[-1], source=prefix, kind="column")]
     if arr.ndim > 2:
         flat = arr.ravel(order="F")  # MATLAB's column-major order
         ok = np.isfinite(flat)
         return [Series(f"{prefix} (all, column-major)", flat[ok],
-                       [f"element {i + 1}" for i in np.nonzero(ok)[0]])]
+                       [f"element {i + 1}" for i in np.nonzero(ok)[0]],
+                       title=prefix.split(" > ")[-1], source=prefix, kind="column")]
     out = []
     for j in range(arr.shape[1]):
         c = arr[:, j]
         ok = np.isfinite(c)
         out.append(Series(f"{prefix} > column {j + 1}", c[ok],
-                          [f"({i + 1},{j + 1})" for i in np.nonzero(ok)[0]]))
+                          [f"({i + 1},{j + 1})" for i in np.nonzero(ok)[0]],
+                          title=prefix.split(" > ")[-1], source=prefix, kind="column"))
     if rows:
         for i in range(arr.shape[0]):
             r = arr[i, :]
             ok = np.isfinite(r)
             out.append(Series(f"{prefix} > row {i + 1}", r[ok],
-                              [f"({i + 1},{j + 1})" for j in np.nonzero(ok)[0]]))
+                              [f"({i + 1},{j + 1})" for j in np.nonzero(ok)[0]],
+                              source=prefix, kind="row"))
     flat = arr.ravel(order="F")
     ok = np.isfinite(flat)
     out.append(Series(f"{prefix} (all, column-major)", flat[ok],
-                      [f"element {i + 1}" for i in np.nonzero(ok)[0]]))
+                      [f"element {i + 1}" for i in np.nonzero(ok)[0]],
+                      source=prefix, kind="flat"))
     return out
+
+
+def sniff_delimiter(path, allow_space: bool = False) -> str:
+    """Pick the separator among , ; tab | (and whitespace for .txt), never a letter."""
+    import csv
+    with open(path, newline="", encoding="utf-8-sig", errors="replace") as fh:
+        sample = fh.read(65536)
+    try:
+        return csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
+    except csv.Error:
+        if allow_space and any(" " in ln.strip() for ln in sample.splitlines()[:20]):
+            return r"\s+"
+        return ","
 
 
 def load_series(path: str | Path, rows: bool = False) -> list[Series]:
@@ -96,7 +117,7 @@ def load_series(path: str | Path, rows: bool = False) -> list[Series]:
             out += _table_series(df, f"{name} > {sheet}", rows, excel=True)
         return out
     if ext in (".csv", ".tsv", ".txt", ".dat"):
-        sep = "\t" if ext == ".tsv" else None
+        sep = "\t" if ext == ".tsv" else sniff_delimiter(path, allow_space=ext in (".txt", ".dat"))
         df = pd.read_csv(path, header=None, sep=sep, engine="python", dtype=str,
                          skip_blank_lines=False)
         return _table_series(df, name, rows, excel=False)

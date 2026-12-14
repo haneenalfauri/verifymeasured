@@ -78,7 +78,7 @@ def test_excel_and_cli(tmp_path, capsys):
     assert "direction angles" in s.name and s.locations[0] == "A3"
     assert main([str(xlsx), "--seeds", "42", "--report", str(tmp_path / "r.csv")]) == 1
     out = capsys.readouterr().out
-    assert "A3 to A80 (78 values in a row)" in out
+    assert "A3 to A80; stream values 1 to 78" in out
     clean = tmp_path / "clean.csv"
     pd.DataFrame({"x": _noise(300)}).to_csv(clean, index=False)
     assert main([str(clean), "--seeds", "42"]) == 0
@@ -95,4 +95,5 @@ def test_streams_dir(tmp_path, capsys):
     assert main([str(data), "--seeds", "1", "--generators", "python random.random",
                  "--streams-dir", str(sdir)]) == 1
     out = capsys.readouterr().out
-    assert "matlab randn (seed 0), stream values 1159 to 1236" in out
+    assert "x matlab randn (seed 0)" in out and "stream values 1159 to 1236" in out
+    assert "(angle)" in out

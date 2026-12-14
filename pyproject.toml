@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verifymeasured"
-version = "0.1.0"
-description = "Check research data for values that come from a known random number generator and seed"
+version = "0.2.0"
+description = "Check research data for signs that values were not really measured: random-number streams, copied runs, last digits, impossible values, GRIM/GRIMMER and too-similar SDs"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 authors = [{ name = "Haneen Alfauri" }]
-keywords = ["research integrity", "data fabrication", "random number generator", "reproducibility", "seed"]
+keywords = ["research integrity", "data fabrication", "GRIM", "GRIMMER", "random number generator", "reproducibility", "data forensics"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Intended Audience :: Science/Research",

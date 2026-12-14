@@ -1,13 +1,13 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "verifymeasured"
-abstract: "Checks research data for values that came from a seeded random number generator instead of real measurements."
+abstract: "Checks research data for signs that values were not really measured: random-number-generator streams, copied runs, last-digit patterns, impossible values, GRIM/GRIMMER inconsistencies and too-similar SDs."
 authors:
   - family-names: "Alfauri"
     given-names: "Haneen"
     affiliation: "Washington University in St. Louis"
     orcid: "https://orcid.org/0000-0002-7451-8633"
-version: 0.1.0
+version: 0.2.0
 date-released: 2026-12-14
 license: MIT
 repository-code: "https://github.com/haneenalfauri/verifymeasured"

@@ -1,0 +1,8 @@
+label,mean,sd,n,items,group,whole
+Control anxiety,3.48,1.23,25,1,Table 2,yes
+Drug anxiety,3.47,1.10,25,1,Table 2,yes
+Placebo anxiety,3.40,1.30,5,1,Table 2,yes
+Group A reaction time,412.5,50.21,30,,Table 3,
+Group B reaction time,398.1,50.18,30,,Table 3,
+Group C reaction time,405.9,50.22,30,,Table 3,
+Group D reaction time,420.3,50.20,30,,Table 3,
