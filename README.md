@@ -25,7 +25,7 @@ that already accounts for how many places it searched.
 ## Install and run
 
 ```bash
-pip install -e .            # from this folder
+pip install verifymeasured           # from this folder
 verifymeasured mydata.xlsx       # .xlsx .xls .csv .tsv .txt .npy .npz .mat (v7)
 verifymeasured figures/*.csv --rows --report matches.csv
 ```
@@ -93,3 +93,8 @@ matches once MATLAB streams are supplied.
 ```bash
 pip install -e ".[test]" && pytest
 ```
+
+## Author
+
+Created by Haneen Alfauri ([ORCID 0000-0002-7451-8633](https://orcid.org/0000-0002-7451-8633)), Washington University in St. Louis.
+If you use verifymeasured in your work, please cite it (see "Cite this repository" on GitHub).
