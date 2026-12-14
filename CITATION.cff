@@ -6,6 +6,7 @@ authors:
   - family-names: "Alfauri"
     given-names: "Haneen"
     affiliation: "Washington University in St. Louis"
+    orcid: "https://orcid.org/0000-0002-7451-8633"
 version: 0.1.0
 date-released: 2026-12-14
 license: MIT
