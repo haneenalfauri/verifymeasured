@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "verifymeasured"
+version = "0.1.0"
+description = "Check research data for values that come from a known random number generator and seed"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{ name = "Haneen Alfauri" }]
+keywords = ["research integrity", "data fabrication", "random number generator", "reproducibility", "seed"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+    "Operating System :: OS Independent",
+]
+dependencies = ["numpy>=1.22", "pandas>=1.5", "openpyxl>=3.0", "scipy>=1.8"]
+
+[project.urls]
+Homepage = "https://github.com/haneenalfauri/verifymeasured"
+Issues = "https://github.com/haneenalfauri/verifymeasured/issues"
+
+[project.optional-dependencies]
+torch = ["torch"]
+test = ["pytest"]
+
+[project.scripts]
+verifymeasured = "verifymeasured.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
